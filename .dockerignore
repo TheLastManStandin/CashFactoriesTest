@@ -1,0 +1,16 @@
+**
+!frontend/src/**
+!frontend/index.html
+!frontend/package*.json
+!frontend/tsconfig.json
+!frontend/vite.config.ts
+!backend/app/**
+!backend/migrations/**
+!backend/fixtures/demo/**
+!backend/pyproject.toml
+!backend/uv.lock
+**/__pycache__/
+**/.env*
+**/*.sqlite*
+**/node_modules/
+**/.venv/

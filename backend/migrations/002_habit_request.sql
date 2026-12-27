@@ -1,0 +1,6 @@
+BEGIN;
+CREATE TABLE habit_request (
+  request_id TEXT PRIMARY KEY NOT NULL,
+  habit_id INTEGER NOT NULL UNIQUE REFERENCES habit(id)
+);
+COMMIT;

@@ -1,0 +1,19 @@
+[project]
+name = "cash-calendar"
+version = "0.1.0"
+requires-python = ">=3.11,<3.14"
+dependencies = ["fastapi", "uvicorn", "feedparser", "httpx", "scikit-learn", "sentence-transformers", "torch"]
+
+[dependency-groups]
+dev = ["pytest", "pyyaml", "jsonschema"]
+
+[tool.uv.sources]
+torch = {index = "cpu"}
+
+[[tool.uv.index]]
+name = "cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

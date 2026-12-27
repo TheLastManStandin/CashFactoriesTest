@@ -1,0 +1,13 @@
+services:
+  calendar:
+    build: .
+    ports: ["127.0.0.1:8000:8000"]
+    environment:
+      NEWS_MODE: ${NEWS_MODE:-live}
+      RECOMMENDER: ${RECOMMENDER:-auto}
+    volumes:
+      - data:/data
+      - models:/models
+volumes:
+  data:
+  models:

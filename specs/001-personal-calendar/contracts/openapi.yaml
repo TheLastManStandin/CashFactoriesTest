@@ -1,0 +1,931 @@
+openapi: 3.1.0
+info:
+  title: День · Личный календарь и новости
+  version: 1.0.0
+  description: Один локальный профиль. Даты календаря без времени. Метки событий в UTC.
+servers:
+- url: /api/v1
+paths:
+  /profile:
+    get:
+      tags:
+      - US1
+      operationId: getProfile
+      summary: Открыть профиль или первый запуск
+      parameters:
+      - $ref: '#/components/parameters/Timezone'
+      responses:
+        '200':
+          description: Успешно
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '204':
+          description: Профиль ещё не создан. Открыть форму первого запуска.
+        '422':
+          $ref: '#/components/responses/Invalid'
+        default:
+          $ref: '#/components/responses/Failure'
+    put:
+      tags:
+      - US1
+      operationId: saveProfile
+      summary: Сохранить профиль целиком, сохранив выбор дня
+      parameters:
+      - $ref: '#/components/parameters/Timezone'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileInput'
+      responses:
+        '200':
+          description: Успешно
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        default:
+          $ref: '#/components/responses/Failure'
+  /interests:
+    get:
+      tags:
+      - US1
+      operationId: listInterests
+      summary: Получить каталог интересов
+      responses:
+        '200':
+          description: Успешно
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Interest'
+        default:
+          $ref: '#/components/responses/Failure'
+  /selection:
+    put:
+      tags:
+      - US2
+      operationId: selectDay
+      summary: Запомнить выбранный день
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Selection'
+      responses:
+        '200':
+          description: Успешно
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Selection'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        default:
+          $ref: '#/components/responses/Failure'
+  /calendar:
+    get:
+      tags:
+      - US2
+      operationId: getCalendar
+      summary: Получить историю за календарный месяц
+      parameters:
+      - $ref: '#/components/parameters/Timezone'
+      - name: month
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+      responses:
+        '200':
+          description: Успешно
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Calendar'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        default:
+          $ref: '#/components/responses/Failure'
+  /habits:
+    post:
+      tags:
+      - US2
+      operationId: createHabit
+      summary: Создать привычку с выбранной даты
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: false
+        description: Один UUID на попытки создания одной привычки. Повтор с тем же названием после обрезки пробелов и той же датой возвращает прежнюю запись. Без ключа каждый запрос создаёт отдельную привычку.
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewHabit'
+      responses:
+        '201':
+          description: Привычка создана или повторно прочитана по ключу операции
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Habit'
+        '409':
+          description: Этот ключ уже использован для другого названия или даты начала
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        default:
+          $ref: '#/components/responses/Failure'
+  /habits/{id}/days/{date}:
+    put:
+      tags:
+      - US2
+      operationId: setCompletion
+      summary: Установить или снять отметку за день
+      parameters:
+      - $ref: '#/components/parameters/Timezone'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      - name: date
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          format: date
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Completion'
+      responses:
+        '200':
+          description: Успешно
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Completion'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        default:
+          $ref: '#/components/responses/Failure'
+  /feed:
+    get:
+      tags:
+      - US3
+      operationId: getFeed
+      summary: Прочитать актуальную подборку и статусы RSS
+      responses:
+        '200':
+          description: Успешно
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Feed'
+        default:
+          $ref: '#/components/responses/Failure'
+  /feed/refresh:
+    post:
+      tags:
+      - US3
+      operationId: refreshFeed
+      summary: Запросить обновление и следить за refreshing через GET /feed
+      responses:
+        '202':
+          description: Обновление запущено или уже выполняется
+        default:
+          $ref: '#/components/responses/Failure'
+  /articles/{id}/state:
+    patch:
+      tags:
+      - US4
+      operationId: updateArticle
+      summary: Обновить действия и перечитать ленту
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatePatch'
+      responses:
+        '200':
+          description: Успешно
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArticleState'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        default:
+          $ref: '#/components/responses/Failure'
+  /articles:
+    get:
+      tags:
+      - US4
+      operationId: listArticles
+      summary: Получить сохранённые или скрытые статьи, включая архив
+      parameters:
+      - name: list
+        in: query
+        required: true
+        schema:
+          type: string
+          enum:
+          - favorites
+          - hidden
+      responses:
+        '200':
+          description: Успешно
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Article'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        default:
+          $ref: '#/components/responses/Failure'
+  /adaptation:
+    get:
+      tags:
+      - US4
+      operationId: getAdaptation
+      summary: Показать активные сигналы и размеры списков
+      responses:
+        '200':
+          description: Успешно
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Adaptation'
+        default:
+          $ref: '#/components/responses/Failure'
+  /adaptation/reset:
+    post:
+      tags:
+      - US4
+      operationId: resetAdaptation
+      summary: Снять влияние действий с сохранением закладок
+      responses:
+        '200':
+          description: Успешно
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Adaptation'
+        default:
+          $ref: '#/components/responses/Failure'
+  /days/{date}:
+    get:
+      tags:
+      - US5
+      operationId: getDay
+      summary: Прочитать развлечения без генерации карты и броска
+      parameters:
+      - name: date
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          format: date
+      responses:
+        '200':
+          description: Успешно
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Day'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        default:
+          $ref: '#/components/responses/Failure'
+  /days/{date}/tarot:
+    put:
+      tags:
+      - US5
+      operationId: drawCard
+      summary: Вытянуть или вернуть прежнюю карту дня
+      parameters:
+      - name: date
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          format: date
+      responses:
+        '200':
+          description: Успешно
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Day'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        default:
+          $ref: '#/components/responses/Failure'
+  /days/{date}/roll:
+    post:
+      tags:
+      - US5
+      operationId: rollDie
+      summary: Записать новый бросок. Не повторять автоматически
+      parameters:
+      - name: date
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          format: date
+      responses:
+        '200':
+          description: Успешно
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Day'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        default:
+          $ref: '#/components/responses/Failure'
+components:
+  parameters:
+    Timezone:
+      name: X-Timezone
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+      description: Часовой пояс браузера в формате IANA
+      example: Europe/Moscow
+  responses:
+    NotFound:
+      description: Не найден профиль, привычка или статья
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Invalid:
+      description: Неверный формат или недопустимое значение
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Failure:
+      description: Ошибка сервиса. При неопределённом результате записи перечитать состояние
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      - field
+      properties:
+        code:
+          type: string
+          minLength: 1
+        message:
+          type: string
+          minLength: 1
+        field:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+    Interest:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - label
+      properties:
+        id:
+          type: string
+          minLength: 1
+        label:
+          type: string
+          minLength: 1
+    ProfileInput:
+      type: object
+      additionalProperties: false
+      required:
+      - birth_date
+      - interest_ids
+      properties:
+        birth_date:
+          type: string
+          minLength: 1
+          format: date
+        interest_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          uniqueItems: true
+    Profile:
+      type: object
+      additionalProperties: false
+      required:
+      - birth_date
+      - interest_ids
+      - today
+      - selected_date
+      - age
+      - zodiac
+      properties:
+        birth_date:
+          type: string
+          minLength: 1
+          format: date
+        interest_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          uniqueItems: true
+        today:
+          type: string
+          minLength: 1
+          format: date
+        selected_date:
+          type: string
+          minLength: 1
+          format: date
+        age:
+          type: integer
+          minimum: 0
+        zodiac:
+          type: string
+          minLength: 1
+    Selection:
+      type: object
+      additionalProperties: false
+      required:
+      - date
+      properties:
+        date:
+          type: string
+          minLength: 1
+          format: date
+    NewHabit:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - starts_on
+      properties:
+        name:
+          type: string
+          minLength: 1
+          pattern: \S
+        starts_on:
+          type: string
+          minLength: 1
+          format: date
+    Habit:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - name
+      - starts_on
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+          minLength: 1
+          pattern: \S
+        starts_on:
+          type: string
+          minLength: 1
+          format: date
+    History:
+      type: object
+      additionalProperties: false
+      required:
+      - habit
+      - completed_dates
+      properties:
+        habit:
+          $ref: '#/components/schemas/Habit'
+        completed_dates:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            format: date
+          uniqueItems: true
+    Calendar:
+      type: object
+      additionalProperties: false
+      required:
+      - month
+      - today
+      - habits
+      properties:
+        month:
+          type: string
+          minLength: 1
+          pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+        today:
+          type: string
+          minLength: 1
+          format: date
+        habits:
+          type: array
+          items:
+            $ref: '#/components/schemas/History'
+    Completion:
+      type: object
+      additionalProperties: false
+      required:
+      - done
+      properties:
+        done:
+          type: boolean
+    Card:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - name
+      - meaning
+      properties:
+        id:
+          type: string
+          minLength: 1
+        name:
+          type: string
+          minLength: 1
+        meaning:
+          type: string
+          minLength: 1
+    Day:
+      type: object
+      additionalProperties: false
+      required:
+      - date
+      - affirmation
+      - zodiac
+      - horoscope
+      - card
+      - roll
+      properties:
+        date:
+          type: string
+          minLength: 1
+          format: date
+        affirmation:
+          type: string
+          minLength: 1
+        zodiac:
+          type: string
+          minLength: 1
+        horoscope:
+          type: string
+          minLength: 1
+        card:
+          anyOf:
+          - $ref: '#/components/schemas/Card'
+          - type: 'null'
+        roll:
+          anyOf:
+          - type: integer
+            minimum: 1
+            maximum: 6
+          - type: 'null'
+    Source:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - name
+      - status
+      - last_success_at
+      - error
+      properties:
+        id:
+          type: string
+          minLength: 1
+        name:
+          type: string
+          minLength: 1
+        status:
+          type: string
+          enum:
+          - pending
+          - ok
+          - empty
+          - error
+        last_success_at:
+          anyOf:
+          - type: string
+            minLength: 1
+            format: date-time
+          - type: 'null'
+        error:
+          anyOf:
+          - type: string
+            enum:
+            - timeout
+            - http
+            - parse
+            - network
+          - type: 'null'
+    StatePatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        rating:
+          type: integer
+          enum:
+          - -1
+          - 0
+          - 1
+        opened:
+          type: boolean
+          const: true
+        favorite:
+          type: boolean
+        hidden:
+          type: boolean
+      description: Передать только изменённые значения. Открытия снимаются общим сбросом.
+    ArticleState:
+      type: object
+      additionalProperties: false
+      required:
+      - rating
+      - opened
+      - favorite
+      - hidden
+      - favorite_active
+      properties:
+        rating:
+          type: integer
+          enum:
+          - -1
+          - 0
+          - 1
+        opened:
+          type: boolean
+        favorite:
+          type: boolean
+        hidden:
+          type: boolean
+        favorite_active:
+          type: boolean
+    Article:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - title
+      - url
+      - published_at
+      - source_id
+      - source_name
+      - state
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        title:
+          type: string
+          minLength: 1
+        url:
+          type: string
+          minLength: 1
+          format: uri
+          pattern: ^https?://
+        published_at:
+          anyOf:
+          - type: string
+            minLength: 1
+            format: date-time
+          - type: 'null'
+        source_id:
+          type: string
+          minLength: 1
+        source_name:
+          type: string
+          minLength: 1
+        state:
+          $ref: '#/components/schemas/ArticleState'
+    Signal:
+      type: string
+      enum:
+      - hidden
+      - dislike
+      - like
+      - favorite
+      - opened
+    Effect:
+      type: object
+      additionalProperties: false
+      required:
+      - article_id
+      - title
+      - signal
+      - points
+      properties:
+        article_id:
+          type: integer
+          minimum: 1
+        title:
+          type: string
+          minLength: 1
+        signal:
+          $ref: '#/components/schemas/Signal'
+        points:
+          type: number
+    Explanation:
+      type: object
+      additionalProperties: false
+      required:
+      - reason
+      - interest
+      - interest_points
+      - freshness_points
+      - positive
+      - negative
+      - score
+      properties:
+        reason:
+          type: string
+          minLength: 1
+        interest:
+          anyOf:
+          - $ref: '#/components/schemas/Interest'
+          - type: 'null'
+        interest_points:
+          type: number
+        freshness_points:
+          type: number
+        positive:
+          anyOf:
+          - $ref: '#/components/schemas/Effect'
+          - type: 'null'
+        negative:
+          anyOf:
+          - $ref: '#/components/schemas/Effect'
+          - type: 'null'
+        score:
+          type: number
+      description: Итог равен сумме вкладов до округления. Отрицательный вклад передаётся со знаком минус. Отсутствующий
+        фактор даёт 0.
+    Recommendation:
+      type: object
+      additionalProperties: false
+      required:
+      - article
+      - explanation
+      properties:
+        article:
+          $ref: '#/components/schemas/Article'
+        explanation:
+          $ref: '#/components/schemas/Explanation'
+    Mode:
+      type: string
+      enum:
+      - semantic
+      - lexical
+    Feed:
+      type: object
+      additionalProperties: false
+      required:
+      - as_of
+      - mode
+      - demo
+      - refreshing
+      - sources
+      - empty_reason
+      - items
+      properties:
+        as_of:
+          type: string
+          minLength: 1
+          format: date-time
+        mode:
+          $ref: '#/components/schemas/Mode'
+        demo:
+          type: boolean
+        refreshing:
+          type: boolean
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/Source'
+        empty_reason:
+          anyOf:
+          - type: string
+            enum:
+            - loading
+            - no_items
+            - all_hidden
+            - unavailable
+          - type: 'null'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Recommendation'
+          maxItems: 500
+      description: При наличии статей empty_reason равен null. Если часть источников недоступна, их статусы и время
+        последнего успеха позволяют обозначить копию.
+    ActiveSignal:
+      type: object
+      additionalProperties: false
+      required:
+      - article_id
+      - title
+      - signal
+      properties:
+        article_id:
+          type: integer
+          minimum: 1
+        title:
+          type: string
+          minLength: 1
+        signal:
+          $ref: '#/components/schemas/Signal'
+    Adaptation:
+      type: object
+      additionalProperties: false
+      required:
+      - mode
+      - interest_ids
+      - active
+      - favorite_count
+      - hidden_count
+      properties:
+        mode:
+          $ref: '#/components/schemas/Mode'
+        interest_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          uniqueItems: true
+        active:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActiveSignal'
+        favorite_count:
+          type: integer
+          minimum: 0
+        hidden_count:
+          type: integer
+          minimum: 0

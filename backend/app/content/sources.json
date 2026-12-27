@@ -1,0 +1,4 @@
+[
+  {"id":"lenta","name":"Лента.ру","feed_url":"https://lenta.ru/rss/news","terms":"https://lenta.ru/info/posts/terms_of_use/"},
+  {"id":"ixbt","name":"iXBT.com","feed_url":"https://www.ixbt.com/export/news.rss","terms":"https://www.ixbt.com/doc/license.html"}
+]

@@ -1,0 +1,17 @@
+.env*
+*.sqlite*
+*.db*
+data/
+models/
+*.safetensors
+*.onnx
+*.pt
+docs/ai/raw/
+.venv/
+__pycache__/
+.pytest_cache/
+node_modules/
+dist/
+test-results/
+playwright-report/
+*.tsbuildinfo
